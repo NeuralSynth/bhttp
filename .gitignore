@@ -1,0 +1,7 @@
+/bserve
+/bcurl
+*.exe
+*.log
+*.tmp
+www/big.bin
+.idea/
