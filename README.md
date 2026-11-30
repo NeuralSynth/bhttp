@@ -1,4 +1,4 @@
-# BHTTP/1 — course project
+# BHTTP/1: a binary-framed HTTP-semantics protocol, with a Go server and client
 
 HTTP semantics over binary frames on one TCP connection. The protocol is in
 `SPEC.md`; one complete exchange, byte by byte, is in `HEXDUMP.md`.
@@ -7,13 +7,22 @@ HTTP semantics over binary frames on one TCP connection. The protocol is in
 
 | Path | What |
 |---|---|
-| `SPEC.md` | The protocol. The hand-in. |
+| `SPEC.md` | The protocol specification. |
 | `HEXDUMP.md` | Annotated hexdump of one request and response, captured from the programs below. |
 | `cmd/bserve/` | Track 1: the server. Serves files under a root directory. |
 | `cmd/bcurl/` | Track 2: the client. Built here to test the server and to produce the hexdump. |
 | `wire/` | The frame layer both programs share: header, header block, REQUEST/RESPONSE encoding, hexdump. Unit tests in `wire_test.go`. |
 | `www/` | A small document root to serve. |
 | `test.sh` | End-to-end tests: keep-alive, 404, 400 on a malformed frame, unknown frame type skipped, multi-frame bodies, HEAD, path traversal, oversize Length. |
+
+## Design decisions
+
+Full rationale is in [`SPEC.md`](SPEC.md); one exchange byte by byte is in [`HEXDUMP.md`](HEXDUMP.md).
+
+- **Length-prefixed frames.** Every frame starts with a fixed 8-octet header carrying a 24-bit payload length and an 8-bit type. A reader needs two fixed reads per frame and never scans for delimiters, so there is no line-ending ambiguity and no chunked encoding.
+- **Unknown frames are skipped.** A receiver that sees a type it does not know reads exactly `Length` octets, discards them and carries on over the same connection. Future versions can add frame types without breaking v1 peers (`bcurl --send-unknown-frame` exercises this).
+- **Oversize lengths end the connection.** Payloads are capped at 16,384 octets. A larger `Length` means the receiver cannot know where the next frame starts, so the server answers 400 and closes. Larger bodies are split across several DATA frames.
+- **Malformed requests do not.** A REQUEST that fails to parse gets a 400 and the connection stays open, because framing is still intact.
 
 ## Build and run
 
